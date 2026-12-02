@@ -1,0 +1,87 @@
+
+document.addEventListener('DOMContentLoaded', function () {
+
+    const tour = document.getElementById('tour');
+    const date = document.getElementById('date');
+    const people = document.getElementById('people');
+    const availability = document.getElementById('availability');
+
+    if (!tour || !date || !availability) {
+        return;
+    }
+
+    async function checkAvailability() {
+
+        if (!tour.value || !date.value) {
+            availability.textContent =
+                'Select a tour and date to check availability.';
+            return;
+        }
+
+        availability.textContent = 'Checking available seats...';
+
+        try {
+
+            const params = new URLSearchParams({
+                tour: tour.value,
+                date: date.value
+            });
+
+            const response = await fetch(
+                'availability.php?' + params.toString()
+            );
+
+            const data = await response.json();
+
+            if (data.error) {
+                availability.textContent = data.error;
+                return;
+            }
+
+            availability.textContent = data.is_open
+                ? data.available + ' seats available'
+                : 'Bookings are closed for this date.';
+
+            if (people) {
+                people.max = Math.max(1, data.available);
+
+                if (Number(people.value) > data.available) {
+                    people.value = data.available || 1;
+                }
+            }
+
+        } catch (error) {
+
+            availability.textContent =
+                'Could not check availability. Please try again.';
+
+        }
+    }
+
+    tour.addEventListener('change', checkAvailability);
+    date.addEventListener('change', checkAvailability);
+
+    if (people) {
+        people.addEventListener('input', function () {
+            const max = Number(people.max);
+
+            if (Number(people.value) > max) {
+                people.value = max;
+            }
+        });
+    }
+
+    // Automatically select an activity from a tour card.
+    document.querySelectorAll('[data-tour]').forEach(function (link) {
+
+        link.addEventListener('click', function () {
+
+            tour.value = this.dataset.tour;
+
+            checkAvailability();
+
+        });
+
+    });
+
+});
