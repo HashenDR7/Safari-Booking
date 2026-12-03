@@ -1,4 +1,3 @@
-
 <?php
 $user = current_user($pdo);
 ?>
@@ -17,7 +16,7 @@ $user = current_user($pdo);
           rel="stylesheet">
 
     <link rel="stylesheet" href="<?= e(url('assets/style.css')) ?>">
-    <link rel="icon" href="images/dolphin.png" type="image/png">
+    <link rel="icon" href="<?= e(url('images/dolphin.png')) ?>" type="image/png">
 </head>
 
 <body>
@@ -53,7 +52,7 @@ $user = current_user($pdo);
                 <?php if ($user): ?>
 
                     <li class="nav-item">
-                        <a class="nav-link" href="<?= e(url('my-bookings.php')) ?>">
+                        <a class="nav-link" href="<?= e(url('booking/my-bookings.php')) ?>">
                             My Bookings
                         </a>
                     </li>
@@ -65,7 +64,7 @@ $user = current_user($pdo);
                     </li>
 
                     <li class="nav-item">
-                        <form action="<?= e(url('logout.php')) ?>" method="post">
+                        <form action="<?= e(url('account/logout.php')) ?>" method="post">
                             <input type="hidden" name="csrf"
                                    value="<?= e(csrf_token()) ?>">
                             <button class="btn btn-outline-light btn-sm"
@@ -78,14 +77,14 @@ $user = current_user($pdo);
                 <?php else: ?>
 
                     <li class="nav-item">
-                        <a class="nav-link" href="<?= e(url('login.php')) ?>">
+                        <a class="nav-link" href="<?= e(url('account/login.php')) ?>">
                             Login
                         </a>
                     </li>
 
                     <li class="nav-item">
                         <a class="btn btn-primary btn-sm"
-                           href="<?= e(url('register.php')) ?>">
+                           href="<?= e(url('account/register.php')) ?>">
                             Register
                         </a>
                     </li>

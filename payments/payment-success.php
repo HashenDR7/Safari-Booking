@@ -1,8 +1,7 @@
-
 <?php
-require __DIR__ . '/config/config.php';
-require __DIR__ . '/includes/functions.php';
-require __DIR__ . '/config/paypal.php';
+require __DIR__ . '/../config/config.php';
+require __DIR__ . '/../includes/functions.php';
+require __DIR__ . '/../config/paypal.php';
 
 require_login();
 
@@ -34,7 +33,7 @@ try {
     }
 
     if ($booking['payment_status'] === 'completed') {
-        redirect('booking-success.php');
+        redirect('booking/booking-success.php');
     }
 
     if ($booking['status'] !== 'pending' ||
@@ -122,7 +121,7 @@ try {
     $pdo->commit();
 
     // Send the ticket link by email.
-    $ticketUrl = url('generate-ticket.php?id=' . $booking['id']);
+    $ticketUrl = url('booking/generate-ticket.php?id=' . $booking['id']);
 
     $subject = 'Your Ocean & River Adventures E-Ticket';
 
@@ -159,7 +158,7 @@ try {
 
     $_SESSION['last_booking_id'] = (int)$booking['id'];
 
-    redirect('booking-success.php');
+    redirect('booking/booking-success.php');
 
 } catch (Throwable $e) {
     if ($pdo->inTransaction()) {

@@ -1,8 +1,7 @@
-
 <?php
-require __DIR__ . '/config/config.php';
-require __DIR__ . '/includes/functions.php';
-require __DIR__ . '/config/paypal.php';
+require __DIR__ . '/../config/config.php';
+require __DIR__ . '/../includes/functions.php';
+require __DIR__ . '/../config/paypal.php';
 
 require_login();
 
@@ -78,8 +77,8 @@ try {
         'payment_source' => [
             'paypal' => [
                 'experience_context' => [
-                    'return_url' => url('payment-success.php'),
-                    'cancel_url' => url('payment-cancel.php?id=' . $bookingId),
+                    'return_url' => url('payments/payment-success.php'),
+                    'cancel_url' => url('payments/payment-cancel.php?id=' . $bookingId),
                     'user_action' => 'PAY_NOW'
                 ]
             ]

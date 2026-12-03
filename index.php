@@ -1,4 +1,3 @@
-
 <?php
 require __DIR__ . '/config/config.php';
 require __DIR__ . '/includes/functions.php';
@@ -29,8 +28,8 @@ if ($isLoggedIn) {
 
 // Booking form must require login
 $bookingUrl = $isLoggedIn
-    ? url('book.php')
-    : url('login.php');
+    ? url('booking/book.php')
+    : url('account/login.php');
 
 // Load header
 require __DIR__ . '/includes/header.php';
@@ -109,13 +108,13 @@ require __DIR__ . '/includes/header.php';
                 <div class="alert alert-info">
                     You must have an account to book an activity.
 
-                    <a href="<?= e(url('login.php')) ?>">
+                    <a href="<?= e(url('account/login.php')) ?>">
                         Login here
                     </a>
 
                     or
 
-                    <a href="<?= e(url('register.php')) ?>">
+                    <a href="<?= e(url('account/register.php')) ?>">
                         Create an account
                     </a>.
                 </div>

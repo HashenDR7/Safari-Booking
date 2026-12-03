@@ -28,7 +28,7 @@ document.addEventListener('DOMContentLoaded', function () {
             });
 
             const response = await fetch(
-                'availability.php?' + params.toString()
+                'booking/availability.php?' + params.toString()
             );
 
             const data = await response.json();

@@ -1,14 +1,13 @@
-
 <?php
-require __DIR__ . '/config/config.php';
-require __DIR__ . '/includes/functions.php';
+require __DIR__ . '/../config/config.php';
+require __DIR__ . '/../includes/functions.php';
 
 require_login();
 
 $bookingId = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
 
 if (!$bookingId) {
-    redirect('my-bookings.php');
+    redirect('booking/my-bookings.php');
 }
 
 $stmt = $pdo->prepare("
@@ -45,7 +44,7 @@ if (!$ticket) {
 
 $pageTitle = 'My E-Ticket';
 
-require __DIR__ . '/includes/header.php';
+require __DIR__ . '/../includes/header.php';
 ?>
 
 <div class="container py-5">
@@ -132,7 +131,7 @@ require __DIR__ . '/includes/header.php';
                 </button>
 
                 <a class="btn btn-outline-secondary"
-                   href="<?= e(url('my-bookings.php')) ?>">
+                   href="<?= e(url('booking/my-bookings.php')) ?>">
                     Back to My Bookings
                 </a>
 
@@ -161,4 +160,4 @@ require __DIR__ . '/includes/header.php';
 }
 </style>
 
-<?php require __DIR__ . '/includes/footer.php'; ?>
+<?php require __DIR__ . '/../includes/footer.php'; ?>

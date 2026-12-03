@@ -1,4 +1,3 @@
-
 <?php
 
 function e($value): string
@@ -50,7 +49,7 @@ function require_login(): void
         $_SESSION['redirect_after_login'] =
             $_SERVER['REQUEST_URI'] ?? url('index.php');
 
-        redirect('login.php');
+        redirect('account/login.php');
     }
 }
 

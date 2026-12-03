@@ -1,7 +1,6 @@
-
 <?php
-require __DIR__ . '/config/config.php';
-require __DIR__ . '/includes/functions.php';
+require __DIR__ . '/../config/config.php';
+require __DIR__ . '/../includes/functions.php';
 
 require_login();
 
@@ -64,7 +63,7 @@ try {
 }
 
 $pageTitle = 'Payment Cancelled';
-require __DIR__ . '/includes/header.php';
+require __DIR__ . '/../includes/header.php';
 ?>
 
 <div class="container py-5">
@@ -77,4 +76,4 @@ require __DIR__ . '/includes/header.php';
     </div>
 </div>
 
-<?php require __DIR__ . '/includes/footer.php'; ?>
+<?php require __DIR__ . '/../includes/footer.php'; ?>
