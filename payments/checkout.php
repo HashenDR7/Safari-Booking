@@ -1,9 +1,8 @@
-
 <?php
 
-require __DIR__ . '/config/config.php';
-require __DIR__ . '/includes/functions.php';
-require __DIR__ . '/config/paypal.php';
+require __DIR__ . '/../config/config.php';
+require __DIR__ . '/../includes/functions.php';
+require __DIR__ . '/../config/paypal.php';
 
 require_login();
 
@@ -133,9 +132,9 @@ try {
 
     $baseUrl = 'http://localhost/safari-adventure-complete/safari-adventure';
 
-    $returnUrl = $baseUrl . '/payment-success.php';
+    $returnUrl = $baseUrl . '/payments/payment-success.php';
 
-    $cancelUrl = $baseUrl . '/payment-cancel.php?id=' . $bookingId;
+    $cancelUrl = $baseUrl . '/payments/payment-cancel.php?id=' . $bookingId;
 
     // PayPal requires absolute URLs
     foreach ([$returnUrl, $cancelUrl] as $paymentUrl) {

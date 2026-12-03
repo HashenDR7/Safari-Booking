@@ -1,7 +1,6 @@
-
 <?php
-require __DIR__ . '/config/config.php';
-require __DIR__ . '/includes/functions.php';
+require __DIR__ . '/../config/config.php';
+require __DIR__ . '/../includes/functions.php';
 
 header('Content-Type: application/json; charset=utf-8');
 

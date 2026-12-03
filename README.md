@@ -24,6 +24,13 @@
 4. Set capacity from 1 to 20 (normally 20).
 5. Customers can now select that activity and date on the home page.
 
+## Project folders
+- `account/` contains customer login, registration and logout pages.
+- `booking/` contains booking, availability, ticket and booking-history pages.
+- `payments/` contains checkout and PayPal-related pages.
+- `admin/`, `config/`, `includes/`, `assets/` and `images/` contain the admin portal, configuration, shared templates/functions and static files.
+- `index.php` remains at the project root as the website homepage.
+
 ## Booking rules implemented
 - Maximum capacity is configurable up to 20 for each activity/date.
 - A customer cannot book the same activity/date again using the same email OR phone number.

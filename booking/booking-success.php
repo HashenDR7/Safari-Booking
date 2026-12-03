@@ -1,14 +1,13 @@
-
 <?php
-require __DIR__ . '/config/config.php';
-require __DIR__ . '/includes/functions.php';
+require __DIR__ . '/../config/config.php';
+require __DIR__ . '/../includes/functions.php';
 
 require_login();
 
 $bookingId = $_SESSION['last_booking_id'] ?? null;
 
 if (!$bookingId) {
-    redirect('my-bookings.php');
+    redirect('booking/my-bookings.php');
 }
 
 $stmt = $pdo->prepare("
@@ -37,12 +36,12 @@ $booking = $stmt->fetch();
 unset($_SESSION['last_booking_id']);
 
 if (!$booking) {
-    redirect('my-bookings.php');
+    redirect('booking/my-bookings.php');
 }
 
 $pageTitle = 'Booking Successful';
 
-require __DIR__ . '/includes/header.php';
+require __DIR__ . '/../includes/header.php';
 ?>
 
 <div class="container py-5">
@@ -110,12 +109,12 @@ require __DIR__ . '/includes/header.php';
             <?php endif; ?>
 
             <a class="btn btn-primary"
-               href="<?= e(url('generate-ticket.php?id=' . $booking['id'])) ?>">
+               href="<?= e(url('booking/generate-ticket.php?id=' . $booking['id'])) ?>">
                 View E-Ticket
             </a>
 
             <a class="btn btn-outline-secondary"
-               href="<?= e(url('my-bookings.php')) ?>">
+               href="<?= e(url('booking/my-bookings.php')) ?>">
                 My Bookings
             </a>
 
@@ -125,4 +124,4 @@ require __DIR__ . '/includes/header.php';
 
 </div>
 
-<?php require __DIR__ . '/includes/footer.php'; ?>
+<?php require __DIR__ . '/../includes/footer.php'; ?>

@@ -1,7 +1,6 @@
-
 <?php
-require __DIR__ . '/config/config.php';
-require __DIR__ . '/includes/functions.php';
+require __DIR__ . '/../config/config.php';
+require __DIR__ . '/../includes/functions.php';
 
 require_login();
 
@@ -30,7 +29,7 @@ $bookings = $stmt->fetchAll();
 
 $pageTitle = 'My Bookings';
 
-require __DIR__ . '/includes/header.php';
+require __DIR__ . '/../includes/header.php';
 ?>
 
 <div class="container py-5">
@@ -97,7 +96,7 @@ require __DIR__ . '/includes/header.php';
                                 <?php if ($booking['status'] === 'confirmed'): ?>
 
                                     <a class="btn btn-sm btn-primary"
-                                       href="<?= e(url('generate-ticket.php?id=' . $booking['id'])) ?>">
+                                       href="<?= e(url('booking/generate-ticket.php?id=' . $booking['id'])) ?>">
                                         View Ticket
                                     </a>
 
@@ -125,4 +124,4 @@ require __DIR__ . '/includes/header.php';
 
 </div>
 
-<?php require __DIR__ . '/includes/footer.php'; ?>
+<?php require __DIR__ . '/../includes/footer.php'; ?>

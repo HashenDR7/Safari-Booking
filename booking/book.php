@@ -1,10 +1,8 @@
-
 <?php
 // declare(strict_types=1);
-
-require __DIR__ . '/config/config.php';
-require __DIR__ . '/includes/functions.php';
-require __DIR__ . '/config/paypal.php';
+require __DIR__ . '/../config/config.php';
+require __DIR__ . '/../includes/functions.php';
+require __DIR__ . '/../config/paypal.php';
 
 require_login();
 
@@ -18,7 +16,7 @@ verify_csrf();
 $user = current_user($pdo);
 
 if (!$user) {
-    redirect('login.php');
+    redirect('account/login.php');
 }
 
 $tour = trim((string)($_POST['tour'] ?? ''));
@@ -285,7 +283,7 @@ try {
     $pdo->commit();
 
     // Redirect to PayPal checkout
-    redirect('checkout.php?id=' . $bookingId);
+    redirect('payments/checkout.php?id=' . $bookingId);
 
 } catch (Throwable $e) {
 

@@ -1,4 +1,3 @@
-
 <?php
 
 if (session_status() === PHP_SESSION_NONE) {
@@ -6,21 +5,18 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 
 define('APP_NAME', 'Ocean & River Adventures');
-define('BASE_URL', '/safari-adventure-complete/safari-adventure');
+define('BASE_URL', '');
 
 date_default_timezone_set('Asia/Colombo');
 
-$dbHost = '127.0.0.1';
-$dbPort = '3306';
-$dbName = 'safari_booking';
-$dbUser = 'root';
-
-// Enter your new MySQL password here.
-// Do not share database passwords publicly.
-$dbPass = 'hashen@123456789';
+// Docker database configuration
+$dbHost = getenv('DB_HOST') ?: 'db';
+$dbPort = getenv('DB_PORT') ?: '3306';
+$dbName = getenv('DB_NAME') ?: 'safari_booking';
+$dbUser = getenv('DB_USER') ?: 'safari_user';
+$dbPass = getenv('DB_PASS');
 
 try {
-
     $dsn = "mysql:host={$dbHost};port={$dbPort};dbname={$dbName};charset=utf8mb4";
 
     $pdo = new PDO($dsn, $dbUser, $dbPass, [
@@ -30,10 +26,7 @@ try {
     ]);
 
 } catch (PDOException $e) {
-
     error_log($e->getMessage());
-
     http_response_code(500);
-
     exit('Database connection failed. Check MySQL settings.');
 }
