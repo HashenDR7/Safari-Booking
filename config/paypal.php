@@ -51,6 +51,10 @@ function get_paypal_access_token(): string
     curl_close($ch);
 
     if ($response === false) {
+        AppLogger::log('ERROR', 'PayPal access token request failed.', [
+            'reason' => $curlError,
+            'http_status' => $httpCode
+        ]);
         throw new RuntimeException(
             'PayPal connection failed: ' . $curlError
         );
@@ -62,7 +66,7 @@ function get_paypal_access_token(): string
         $httpCode !== 200 ||
         empty($result['access_token'])
     ) {
-        error_log('PayPal token response: ' . $response);
+        AppLogger::log('Error','Paypal token response: '.$response );
 
         throw new RuntimeException(
             'Could not get PayPal access token. HTTP ' . $httpCode
@@ -120,6 +124,11 @@ function paypal_request(
     curl_close($ch);
 
     if ($response === false) {
+        AppLogger::log('ERROR', 'PayPal API request failed.', [
+            'method' => $method,
+            'reason' => $curlError,
+            'http_status' => $httpCode
+        ]);
         throw new RuntimeException(
             'PayPal connection error: ' . $curlError
         );
@@ -136,7 +145,7 @@ function paypal_request(
 
     if ($httpCode < 200 || $httpCode >= 300) {
 
-        error_log('PayPal HTTP Error: ' . $response);
+        AppLogger::log('Error','PayPal HTTP Error: ', $response);
 
         $details = $result['details'] ?? [];
 

@@ -15,13 +15,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             try {
                 $stmt = $pdo->prepare('INSERT INTO tour_slots (tour_type, tour_date, capacity) VALUES (?, ?, ?)');
                 $stmt->execute([$tour, $date, $capacity]);
+                AppLogger::log('INFO', 'Admin created a tour slot.', [
+                    'tour' => $tour,
+                    'date' => $date,
+                    'capacity' => $capacity
+                ]);
                 set_flash('success', 'Tour date added.');
-            } catch (PDOException $e) { set_flash('danger', 'This activity already has a slot on that date.'); }
+            } catch (PDOException $e) {
+                AppLogger::log('WARNING', 'Tour slot creation rejected: duplicate slot or database constraint failure.', [
+                    'tour' => $tour,
+                    'date' => $date,
+                    'exception' => get_class($e)
+                ]);
+                set_flash('danger', 'This activity already has a slot on that date.');
+            }
         }
     } elseif ($action === 'toggle') {
         $id = (int)($_POST['slot_id'] ?? 0);
         $stmt = $pdo->prepare('UPDATE tour_slots SET is_open = 1 - is_open WHERE id = ? AND booked_count = 0');
         $stmt->execute([$id]);
+        AppLogger::log(
+            $stmt->rowCount() ? 'INFO' : 'WARNING',
+            $stmt->rowCount() ? 'Admin updated tour slot availability.' : 'Admin slot availability update rejected: slot has existing bookings.',
+            ['slot_id' => $id]
+        );
         set_flash($stmt->rowCount() ? 'success' : 'warning', $stmt->rowCount() ? 'Slot availability updated.' : 'A slot with existing bookings cannot be closed this way.');
     }
     header('Location: ' . url('admin/slots.php')); exit;

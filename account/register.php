@@ -40,6 +40,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors[] = 'Passwords do not match.';
     }
 
+    if ($errors) {
+        AppLogger::log('WARNING', 'User registration validation failed.', [
+            'username_present' => $username !== ''
+        ]);
+    }
+
     if (!$errors) {
         $stmt = $pdo->prepare("
             SELECT id FROM users
@@ -51,6 +57,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($stmt->fetch()) {
             $errors[] = 'Username or email is already registered.';
+            AppLogger::log('error', $errors);
         } else {
             try {
                 $stmt = $pdo->prepare("
@@ -68,6 +75,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     password_hash($password, PASSWORD_DEFAULT)
                 ]);
 
+                AppLogger::log('info',"User registered successfully.");
+
                 $_SESSION['user_id'] = (int)$pdo->lastInsertId();
 
                 session_regenerate_id(true);
@@ -77,6 +86,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } catch (PDOException $e) {
                 error_log($e->getMessage());
                 $errors[] = 'Could not create your account. Please try again.';
+                AppLogger::log('error', $errors);
             }
         }
     }

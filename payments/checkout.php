@@ -20,6 +20,9 @@ $bookingId = filter_input(
 );
 
 if (!$user || !$bookingId || $bookingId < 1) {
+    AppLogger::log('WARNING', 'Invalid payment checkout request.', [
+        'booking_reference_present' => $bookingId !== null
+    ]);
     http_response_code(400);
     exit('Invalid booking information.');
 }
@@ -86,6 +89,9 @@ try {
         empty($booking['expires_at']) ||
         strtotime($booking['expires_at']) <= time()
     ) {
+        AppLogger::log('WARNING', 'Payment checkout rejected: booking payment session expired.', [
+            'booking_id' => $bookingId
+        ]);
         throw new RuntimeException(
             'Your booking payment has expired.'
         );
@@ -321,9 +327,20 @@ try {
     // 9. REDIRECT TO PAYPAL
     // =========================================
 
+    AppLogger::log('INFO', 'PayPal checkout initiated.', [
+        'booking_id' => $bookingId,
+        'payment_id' => $booking['payment_id']
+    ]);
+
     header('Location: ' . $approvalUrl);
     exit;
 } catch (Throwable $e) {
+
+    AppLogger::log('ERROR', 'PayPal checkout request failed.', [
+        'exception' => get_class($e),
+        'reason' => $e->getMessage(),
+        'booking_id' => $bookingId
+    ]);
 
     error_log(
         'PayPal checkout error: ' .

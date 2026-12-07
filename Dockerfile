@@ -13,3 +13,12 @@ RUN set -eux; \
 WORKDIR /var/www/html
 
 EXPOSE 80
+
+# Configure Apache logging
+COPY docker/apache/app-logging.conf /etc/apache2/conf-available/app-logging.conf
+
+RUN printf 'ServerName localhost\n' > /etc/apache2/conf-available/servername.conf \
+    && a2enconf servername app-logging \
+    && a2enmod setenvif \
+    && sed -i '/CustomLog/d' /etc/apache2/sites-available/000-default.conf \
+    && sed -i '/CustomLog/d' /etc/apache2/conf-available/other-vhosts-access-log.conf

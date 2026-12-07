@@ -54,7 +54,22 @@ try {
 
     $pdo->commit();
 
+    if ($booking && $booking['status'] === 'pending' && $booking['payment_status'] === 'pending') {
+        AppLogger::log('INFO', 'Booking cancelled after PayPal payment cancellation.', [
+            'booking_id' => $bookingId
+        ]);
+    } else {
+        AppLogger::log('INFO', 'Payment cancellation processed for unavailable or already processed booking.', [
+            'booking_id' => $bookingId
+        ]);
+    }
+
 } catch (Throwable $e) {
+    AppLogger::log('ERROR', 'Payment cancellation handling failed.', [
+        'exception' => get_class($e),
+        'reason' => $e->getMessage(),
+        'booking_id' => $bookingId
+    ]);
     if ($pdo->inTransaction()) {
         $pdo->rollBack();
     }

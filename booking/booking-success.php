@@ -36,6 +36,9 @@ $booking = $stmt->fetch();
 unset($_SESSION['last_booking_id']);
 
 if (!$booking) {
+    AppLogger::log('WARNING', 'Booking success page could not find the confirmed booking.', [
+        'booking_id' => $bookingId
+    ]);
     redirect('booking/my-bookings.php');
 }
 

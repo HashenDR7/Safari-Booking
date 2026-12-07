@@ -9,10 +9,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $stmt->execute([trim((string)($_POST['username'] ?? ''))]);
     $admin = $stmt->fetch();
     if ($admin && password_verify((string)($_POST['password'] ?? ''), $admin['password_hash'])) {
+        AppLogger::log('INFO', 'Admin login succeeded.', ['admin_id' => (int)$admin['id']]);
         session_regenerate_id(true);
         $_SESSION['admin_id'] = $admin['id'];
         $_SESSION['admin_username'] = $admin['username'];
         header('Location: ' . url('admin/dashboard.php')); exit;
+    }
+    if (!$admin || !password_verify((string)($_POST['password'] ?? ''), $admin['password_hash'])) {
+        AppLogger::log('WARNING', 'Admin authentication failed.', [
+            'username_present' => trim((string)($_POST['username'] ?? '')) !== ''
+        ]);
     }
     $error = 'Incorrect username or password.';
 }
