@@ -1,5 +1,10 @@
 <?php
 require __DIR__ . '/../config/config.php';
+
+AppLogger::log('INFO', 'Admin logout succeeded.', [
+    'admin_id' => $_SESSION['admin_id'] ?? null
+]);
+
 $_SESSION = [];
 if (ini_get('session.use_cookies')) {
     $params = session_get_cookie_params();

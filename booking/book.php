@@ -13,6 +13,11 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 verify_csrf();
 
+AppLogger::log('INFO', 'Booking request received.', [
+    'tour' => trim((string)($_POST['tour'] ?? '')),
+    'date' => trim((string)($_POST['date'] ?? ''))
+]);
+
 $user = current_user($pdo);
 
 if (!$user) {
@@ -282,10 +287,29 @@ try {
     // Commit transaction
     $pdo->commit();
 
+    AppLogger::log('INFO', 'Booking created successfully.', [
+        'booking_id' => $bookingId,
+        'slot_id' => $slotId,
+        'people' => $people
+    ]);
+
     // Redirect to PayPal checkout
     redirect('payments/checkout.php?id=' . $bookingId);
 
 } catch (Throwable $e) {
+
+    AppLogger::log(
+        $e instanceof RuntimeException ? 'WARNING' : 'ERROR',
+        $e instanceof RuntimeException
+            ? 'Booking request rejected or booking data invalid.'
+            : 'Database operation failed while creating a booking.',
+        [
+            'exception' => get_class($e),
+            'reason' => $e->getMessage(),
+            'tour' => $tour,
+            'date' => $date
+        ]
+    );
 
     // Roll back if something goes wrong
     if ($pdo->inTransaction()) {

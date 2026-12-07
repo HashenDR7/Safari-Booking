@@ -46,6 +46,9 @@ function is_logged_in(): bool
 function require_login(): void
 {
     if (!is_logged_in()) {
+        AppLogger::log('WARNING', 'Unauthorized access: authentication required.', [
+            'path' => $_SERVER['REQUEST_URI'] ?? null
+        ]);
         $_SESSION['redirect_after_login'] =
             $_SERVER['REQUEST_URI'] ?? url('index.php');
 

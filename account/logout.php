@@ -8,6 +8,10 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 verify_csrf();
 
+AppLogger::log('INFO', 'User logout succeeded.', [
+    'user_id' => $_SESSION['user_id'] ?? null
+]);
+
 $_SESSION = [];
 
 if (ini_get('session.use_cookies')) {

@@ -14,6 +14,7 @@ $allowedTours = [
 ];
 
 if (!in_array($tour, $allowedTours, true)) {
+    AppLogger::log('WARNING', 'Booking availability check rejected: invalid activity.', []);
     echo json_encode(['error' => 'Invalid activity.']);
     exit;
 }
@@ -25,6 +26,7 @@ if (
     $dateObject->format('Y-m-d') !== $date ||
     $date < date('Y-m-d')
 ) {
+    AppLogger::log('WARNING', 'Booking availability check rejected: invalid date.', []);
     echo json_encode(['error' => 'Invalid date.']);
     exit;
 }
@@ -51,6 +53,10 @@ if (!$slot) {
 }
 
 if (!$isOpen) {
+    AppLogger::log('INFO', 'Booking availability check found a closed tour slot.', [
+        'tour' => $tour,
+        'date' => $date
+    ]);
     $available = 0;
 }
 

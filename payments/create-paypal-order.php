@@ -106,7 +106,7 @@ try {
     throw new Exception('PayPal approval link was not returned.');
 } catch (Throwable $e) {
 
-    error_log('PayPal order creation: ' . $e->getMessage());
+    AppLogger::log('Warning','Paypal order creation: '.$e->getMessage());
 
     http_response_code(500);
 

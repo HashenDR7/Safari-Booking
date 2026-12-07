@@ -9,6 +9,9 @@ $user = current_user($pdo);
 $orderId = trim($_GET['token'] ?? '');
 
 if (!$user || $orderId === '') {
+    AppLogger::log('WARNING', 'Invalid PayPal payment callback reference.', [
+        'order_reference_present' => $orderId !== ''
+    ]);
     exit('Invalid payment request.');
 }
 
@@ -29,6 +32,7 @@ try {
     $booking = $stmt->fetch();
 
     if (!$booking) {
+        AppLogger::log('WARNING', 'Payment verification failed: invalid PayPal order reference.', []);
         throw new Exception('Booking not found.');
     }
 
@@ -156,11 +160,21 @@ try {
         $stmt->execute([$booking['id']]);
     }
 
+    AppLogger::log('INFO', 'Payment completed successfully.', [
+        'booking_id' => $booking['id'],
+        'payment_id' => $booking['payment_id']
+    ]);
+
     $_SESSION['last_booking_id'] = (int)$booking['id'];
 
     redirect('booking/booking-success.php');
 
 } catch (Throwable $e) {
+    AppLogger::log('ERROR', 'Payment verification or capture failed.', [
+        'exception' => get_class($e),
+        'reason' => $e->getMessage(),
+        'booking_id' => $booking['id'] ?? null
+    ]);
     if ($pdo->inTransaction()) {
         $pdo->rollBack();
     }

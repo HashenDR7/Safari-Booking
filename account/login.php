@@ -29,6 +29,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($user && password_verify($password, $user['password_hash'])) {
 
+        AppLogger::log('INFO', 'User login succeeded.', ['user_id' => (int)$user['id']]);
+
         session_regenerate_id(true);
 
         $_SESSION['user_id'] = (int)$user['id'];
@@ -49,6 +51,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     } else {
         $error = 'Incorrect username/email or password.';
+        AppLogger::log('Error', $error);
     }
 }
 

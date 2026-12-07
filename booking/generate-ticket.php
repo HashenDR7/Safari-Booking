@@ -38,6 +38,9 @@ $stmt->execute([
 $ticket = $stmt->fetch();
 
 if (!$ticket) {
+    AppLogger::log('WARNING', 'E-ticket access denied or ticket not found.', [
+        'booking_id' => $bookingId
+    ]);
     http_response_code(404);
     exit('Ticket not found.');
 }
