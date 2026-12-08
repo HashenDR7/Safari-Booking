@@ -47,7 +47,7 @@ $pageUrl = function (int $p) use ($filter): string {
 };
 
 // b.id DESC keeps the order stable between pages when created_at values tie
-$stmt = $pdo->prepare("SELECT b.*, s.tour_type, s.tour_date FROM bookings b JOIN tour_slots s ON s.id=b.slot_id WHERE {$filters[$filter]['where']} ORDER BY b.created_at DESC, b.id DESC LIMIT :limit OFFSET :offset");
+$stmt = $pdo->prepare("SELECT b.*, s.tour_date, tt.name AS tour_name FROM bookings b JOIN tour_slots s ON s.id=b.slot_id JOIN tour_types tt ON tt.id=s.tour_type_id WHERE {$filters[$filter]['where']} ORDER BY b.created_at DESC, b.id DESC LIMIT :limit OFFSET :offset");
 $stmt->bindValue(':limit', $perPage, PDO::PARAM_INT);
 $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
 $stmt->execute();
@@ -76,9 +76,14 @@ require __DIR__ . '/../includes/header.php';
                 <div><span class="eyebrow dark-eyebrow">MANAGEMENT</span>
                     <h1>Dashboard</h1>
                     <p class="text-secondary mb-0">Welcome, <?= e($_SESSION['admin_username'] ?? 'Admin') ?>.</p></div>
-                <div class="d-flex gap-2"><a class="btn btn-outline-dark" href="<?= e(url('admin/slots.php')) ?>">Manage
-                        dates</a><a class="btn btn-accent" href="<?= e(url('admin/bookings.php')) ?>">View bookings</a><a
-                            class="btn btn-outline-secondary" href="<?= e(url('admin/logout.php')) ?>">Logout</a></div>
+                <div class="d-flex flex-wrap gap-2">
+                    <a class="btn btn-outline-dark" href="<?= e(url('admin/dashboard.php')) ?>">Dashboard</a>
+                    <a class="btn btn-outline-dark" href="<?= e(url('admin/tours.php')) ?>">Manage Tours</a>
+                    <a class="btn btn-outline-dark" href="<?= e(url('admin/slots.php')) ?>">Manage Dates</a>
+                    <a class="btn btn-accent" href="<?= e(url('admin/bookings.php')) ?>">Manage Bookings</a>
+                    <a class="btn btn-outline-dark" href="<?= e(url('admin/customers.php')) ?>">Manage Customers</a>
+                    <a class="btn btn-outline-secondary" href="<?= e(url('admin/logout.php')) ?>">Logout</a>
+                </div>
             </div>
             <div class="row g-3 mb-4">
                 <div class="col-md-4">
@@ -90,6 +95,10 @@ require __DIR__ . '/../includes/header.php';
                 <div class="col-md-4">
                     <div class="metric"><span>Upcoming open dates</span><strong><?= $slots ?></strong></div>
                 </div>
+            </div>
+            <div class="admin-table mb-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div><h4 class="mb-1">Tour Management</h4><p class="text-secondary mb-0">Add, edit, activate or deactivate tour types.</p></div>
+                <a class="btn btn-accent" href="<?= e(url('admin/tours.php')) ?>">Manage Tours</a>
             </div>
             <div class="admin-table"><h4>Recent bookings</h4>
                 <nav class="d-flex flex-wrap gap-2 mb-3" aria-label="Booking filters">
@@ -117,7 +126,7 @@ require __DIR__ . '/../includes/header.php';
                         <tr<?= $isPast ? ' class="booking-past"' : '' ?>>
                             <td><?= e($b['booking_reference']) ?></td>
                             <td><?= e($b['customer_name']) ?></td>
-                            <td><?= e(tour_label($b['tour_type'])) ?></td>
+                            <td><?= e($b['tour_name']) ?></td>
                             <td><?= e($b['tour_date']) ?><?php if ($isPast): ?> <span class="badge rounded-pill text-bg-light border fw-normal ms-1">Past</span><?php endif; ?></td>
                             <td><?= (int)$b['people'] ?></td>
                             <td>

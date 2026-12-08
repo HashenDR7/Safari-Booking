@@ -64,38 +64,37 @@ try {
         );
     }
 
-    // Get tour price in LKR
-    $unitPrice = (float)safari_price($tour);
+    $stmt = $pdo->prepare("SELECT id, name, slug, price_per_person, currency FROM tour_types WHERE slug = ? AND is_active = 1 AND price_per_person > 0 LIMIT 1");
+    $stmt->execute([$tour]);
+    $tourRow = $stmt->fetch(PDO::FETCH_ASSOC);
 
-    if ($unitPrice <= 0) {
+    if (!$tourRow) {
+        throw new RuntimeException('Invalid or inactive tour.');
+    }
+
+    $tourId = (int)$tourRow['id'];
+    $unitPrice = (float)$tourRow['price_per_person'];
+    $tourCurrency = strtoupper((string)$tourRow['currency']);
+
+    if ($unitPrice <= 0 || !preg_match('/^[A-Z]{3}$/', $tourCurrency)) {
         throw new RuntimeException('Invalid tour or safari price.');
     }
 
-    // Calculate total in LKR
     $total = round($unitPrice * $people, 2);
 
     // Start database transaction
     $pdo->beginTransaction();
 
-    // Create tour slot if it does not exist
-    $stmt = $pdo->prepare("
-        INSERT IGNORE INTO tour_slots
-        (tour_type, tour_date, capacity, booked_count)
-        VALUES (?, ?, 20, 0)
-    ");
-
-    $stmt->execute([$tour, $date]);
-
-    // Lock the selected slot
+    // Lock the existing, scheduled slot for this tour.
     $stmt = $pdo->prepare("
         SELECT *
         FROM tour_slots
-        WHERE tour_type = ?
+        WHERE tour_type_id = ?
           AND tour_date = ?
         FOR UPDATE
     ");
 
-    $stmt->execute([$tour, $date]);
+    $stmt->execute([$tourId, $date]);
 
     $slot = $stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -109,56 +108,43 @@ try {
 
     $slotId = (int)$slot['id'];
 
-    // Find expired unpaid bookings
+    // Find and release expired unpaid reservations exactly once.
     $stmt = $pdo->prepare("
-        SELECT
-            b.id,
-            b.people,
-            p.id AS payment_id
+        SELECT b.id, b.people
         FROM bookings b
-        INNER JOIN payments p
-            ON p.booking_id = b.id
         WHERE b.slot_id = ?
           AND b.status = 'pending'
-          AND p.payment_status = 'pending'
-          AND p.expires_at < NOW()
+          AND EXISTS (
+              SELECT 1
+              FROM payments p
+              WHERE p.booking_id = b.id
+                AND p.expires_at < NOW()
+                AND p.payment_status IN ('pending', 'processing')
+          )
         FOR UPDATE
     ");
 
     $stmt->execute([$slotId]);
-
     $expiredBookings = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-    // Release expired seats
     foreach ($expiredBookings as $old) {
-
         $stmt = $pdo->prepare("
             UPDATE tour_slots
-            SET booked_count =
-                GREATEST(booked_count - ?, 0)
+            SET booked_count = GREATEST(booked_count - ?, 0)
             WHERE id = ?
         ");
+        $stmt->execute([(int)$old['people'], $slotId]);
 
-        $stmt->execute([
-            (int)$old['people'],
-            $slotId
-        ]);
-
-        $stmt = $pdo->prepare("
-            UPDATE bookings
-            SET status = 'cancelled'
-            WHERE id = ?
-        ");
-
+        $stmt = $pdo->prepare("UPDATE bookings SET status = 'cancelled' WHERE id = ? AND status = 'pending'");
         $stmt->execute([$old['id']]);
 
         $stmt = $pdo->prepare("
             UPDATE payments
             SET payment_status = 'failed'
-            WHERE id = ?
+            WHERE booking_id = ?
+              AND payment_status IN ('pending', 'processing')
         ");
-
-        $stmt->execute([$old['payment_id']]);
+        $stmt->execute([$old['id']]);
     }
 
     // Refresh locked slot information
@@ -274,14 +260,15 @@ try {
             expires_at
         )
         VALUES (
-            ?, ?, 'LKR', 'pending',
+            ?, ?, ?, 'pending',
             DATE_ADD(NOW(), INTERVAL 20 MINUTE)
         )
     ");
 
     $stmt->execute([
         $bookingId,
-        $total
+        $total,
+        $tourCurrency
     ]);
 
     // Commit transaction

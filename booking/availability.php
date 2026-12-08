@@ -7,15 +7,13 @@ header('Content-Type: application/json; charset=utf-8');
 $tour = $_GET['tour'] ?? '';
 $date = $_GET['date'] ?? '';
 
-$allowedTours = [
-    'whale_watching',
-    'fishing',
-    'river_safari'
-];
+$tourStmt = $pdo->prepare("SELECT id FROM tour_types WHERE slug = ? AND is_active = 1 AND price_per_person > 0 LIMIT 1");
+$tourStmt->execute([$tour]);
+$tourRow = $tourStmt->fetch();
 
-if (!in_array($tour, $allowedTours, true)) {
-    AppLogger::log('WARNING', 'Booking availability check rejected: invalid activity.', []);
-    echo json_encode(['error' => 'Invalid activity.']);
+if (!$tourRow) {
+    AppLogger::log('WARNING', 'Booking availability check rejected: invalid or inactive activity.', []);
+    echo json_encode(['error' => 'Invalid or inactive activity.']);
     exit;
 }
 
@@ -34,11 +32,11 @@ if (
 $stmt = $pdo->prepare("
     SELECT capacity, booked_count, is_open
     FROM tour_slots
-    WHERE tour_type = ? AND tour_date = ?
+    WHERE tour_type_id = ? AND tour_date = ?
     LIMIT 1
 ");
 
-$stmt->execute([$tour, $date]);
+$stmt->execute([(int)$tourRow['id'], $date]);
 
 $slot = $stmt->fetch();
 

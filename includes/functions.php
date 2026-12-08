@@ -91,13 +91,17 @@ function current_user(PDO $pdo): ?array
 
 function tour_name(string $type): string
 {
-    $names = [
-        'whale_watching' => 'Whale Watching',
-        'fishing' => 'Fishing Trips',
-        'river_safari' => 'River Safari'
-    ];
+    if (!isset($GLOBALS['pdo']) || !($GLOBALS['pdo'] instanceof PDO)) {
+        return $type;
+    }
 
-    return $names[$type] ?? 'Unknown Tour';
+    $stmt = $GLOBALS['pdo']->prepare(
+        'SELECT name FROM tour_types WHERE slug = ? LIMIT 1'
+    );
+    $stmt->execute([$type]);
+    $tour = $stmt->fetch();
+
+    return $tour ? (string)$tour['name'] : $type;
 }
 
 function tour_label(string $type): string
@@ -107,11 +111,30 @@ function tour_label(string $type): string
 
 function safari_price(string $tour): float
 {
-    $prices = [
-        'whale_watching' => 10000,
-        'fishing'        => 5000,
-        'river_safari'   => 7500
-    ];
+    if (!isset($GLOBALS['pdo']) || !($GLOBALS['pdo'] instanceof PDO)) {
+        return 0;
+    }
 
-    return (float)($prices[$tour] ?? 0);
+    $stmt = $GLOBALS['pdo']->prepare(
+        'SELECT price_per_person FROM tour_types WHERE slug = ? AND is_active = 1 LIMIT 1'
+    );
+    $stmt->execute([$tour]);
+    $price = $stmt->fetchColumn();
+
+    return $price !== false ? (float)$price : 0;
+}
+
+function set_flash(string $type, string $message): void
+{
+    $_SESSION['flash'][] = [
+        'type' => $type,
+        'message' => $message
+    ];
+}
+
+function get_flash(): array
+{
+    $messages = $_SESSION['flash'] ?? [];
+    unset($_SESSION['flash']);
+    return is_array($messages) ? $messages : [];
 }
