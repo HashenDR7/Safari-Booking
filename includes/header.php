@@ -19,7 +19,7 @@ $user = current_user($pdo);
     <link rel="icon" href="<?= e(url('images/dolphin.png')) ?>" type="image/png">
 </head>
 
-<body>
+<body class="d-flex flex-column min-vh-100">
 
 <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
     <div class="container">

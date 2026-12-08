@@ -21,6 +21,7 @@ services:
 
   db:
     image: mysql:8.0
+    command: --default-time-zone=+05:30
     container_name: safari-booking-db
     environment:
       MYSQL_DATABASE: safari_booking

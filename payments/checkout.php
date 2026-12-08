@@ -136,7 +136,9 @@ try {
     // PREPARE PAYPAL RETURN AND CANCEL URLS
     // =========================================
 
-    $baseUrl = 'http://localhost/safari-adventure-complete/safari-adventure';
+//    TODO:need to add an base url a common one using 8080 as kaveesha host it in docker localhost
+//    $baseUrl = 'http://localhost/safari-adventure-complete/safari-adventure';
+    $baseUrl = 'http://localhost:8080';
 
     $returnUrl = $baseUrl . '/payments/payment-success.php';
 

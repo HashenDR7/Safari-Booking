@@ -74,17 +74,31 @@ try {
             ]
         ]],
 
+//        'payment_source' => [
+//            'paypal' => [
+//                'experience_context' => [
+//                    'return_url' => url('payments/payment-success.php'),
+//                    'cancel_url' => url('payments/payment-cancel.php?id=' . $bookingId),
+//                    'user_action' => 'PAY_NOW'
+//                ]
+//            ]
+//        ]
+
         'payment_source' => [
-            'paypal' => [
-                'experience_context' => [
-                    'return_url' => url('payments/payment-success.php'),
-                    'cancel_url' => url('payments/payment-cancel.php?id=' . $bookingId),
-                    'user_action' => 'PAY_NOW'
-                ]
+        'paypal' => [
+            'experience_context' => [
+                'return_url' => 'http://localhost:8080/payments/payment-success.php',
+                'cancel_url' => 'http://localhost:8080/payments/payment-cancel.php?id=' . urlencode((string) $bookingId),
+                'user_action' => 'PAY_NOW'
             ]
         ]
-    ]);
+    ]
 
+    ]);
+    AppLogger::log('INFO', 'PayPal redirect URLs configured.', [
+        'return_url' => 'http://localhost:8080/payments/payment-success.php',
+        'cancel_url' => 'http://localhost:8080/payments/payment-cancel.php?id=' . $bookingId
+    ]);
     if (empty($order['id'])) {
         throw new Exception('PayPal did not return an order ID.');
     }

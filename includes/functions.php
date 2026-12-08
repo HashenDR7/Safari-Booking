@@ -56,6 +56,14 @@ function require_login(): void
     }
 }
 
+function require_admin(): void
+{
+    if (empty($_SESSION['admin_id'])) {
+        header('Location: ' . url('admin/login.php'));
+        exit;
+    }
+}
+
 function current_user(PDO $pdo): ?array
 {
     if (!is_logged_in()) {
@@ -91,6 +99,12 @@ function tour_name(string $type): string
 
     return $names[$type] ?? 'Unknown Tour';
 }
+
+function tour_label(string $type): string
+{
+    return tour_name($type);
+}
+
 function safari_price(string $tour): float
 {
     $prices = [
