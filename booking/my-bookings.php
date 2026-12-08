@@ -4,6 +4,25 @@ require __DIR__ . '/../includes/functions.php';
 
 require_login();
 
+//$stmt = $pdo->prepare("
+//    SELECT
+//        b.id,
+//        b.booking_reference,
+//        b.people,
+//        b.status,
+//        b.created_at,
+//        s.tour_type,
+//        s.tour_date,
+//        t.ticket_number,
+//        t.ticket_status,
+//        t.email_sent
+//    FROM bookings b
+//    INNER JOIN tour_slots s ON b.slot_id = s.id
+//    INNER JOIN e_tickets t ON t.booking_id = b.id
+//    WHERE b.user_id = ?
+//    ORDER BY b.created_at DESC
+//");
+
 $stmt = $pdo->prepare("
     SELECT
         b.id,
@@ -18,10 +37,12 @@ $stmt = $pdo->prepare("
         t.email_sent
     FROM bookings b
     INNER JOIN tour_slots s ON b.slot_id = s.id
-    INNER JOIN e_tickets t ON t.booking_id = b.id
+    LEFT JOIN e_tickets t ON t.booking_id = b.id
     WHERE b.user_id = ?
     ORDER BY b.created_at DESC
 ");
+
+AppLogger::log("info","User Id: {$_SESSION['user_id']}");
 
 $stmt->execute([$_SESSION['user_id']]);
 
@@ -92,22 +113,26 @@ require __DIR__ . '/../includes/header.php';
                             </td>
 
                             <td>
-
-                                <?php if ($booking['status'] === 'confirmed'): ?>
+                                <?php if ($booking['status'] === 'confirmed' && !empty($booking['ticket_number'])): ?>
 
                                     <a class="btn btn-sm btn-primary"
                                        href="<?= e(url('booking/generate-ticket.php?id=' . $booking['id'])) ?>">
                                         View Ticket
                                     </a>
 
+                                <?php elseif ($booking['status'] === 'pending'): ?>
+
+                                    <span class="text-warning">Payment Pending</span>
+
+                                <?php elseif ($booking['status'] === 'cancelled'): ?>
+
+                                    <span class="text-danger">Cancelled</span>
+
                                 <?php else: ?>
 
-                                    <span class="text-secondary">
-                                        Cancelled
-                                    </span>
+                                    <span class="text-secondary">Ticket Not Available</span>
 
                                 <?php endif; ?>
-
                             </td>
 
                         </tr>
