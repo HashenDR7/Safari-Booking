@@ -18,13 +18,14 @@ $stmt = $pdo->prepare("
         b.email,
         b.people,
         b.status,
-        s.tour_type,
+        tt.name AS tour_name,
         s.tour_date,
         t.ticket_number,
         t.email_sent
     FROM bookings b
     INNER JOIN tour_slots s ON b.slot_id = s.id
-    INNER JOIN e_tickets t ON t.booking_id = b.id
+    INNER JOIN tour_types tt ON tt.id = s.tour_type_id
+    INNER JOIN e_ticketst ON t.booking_id = b.id
     WHERE b.id = ? AND b.user_id = ?
     LIMIT 1
 ");
@@ -82,7 +83,7 @@ require __DIR__ . '/../includes/header.php';
 
             <p>
                 <strong>Activity:</strong><br>
-                <?= e(tour_name($booking['tour_type'])) ?>
+                <?= e($booking['tour_name']) ?>
             </p>
 
             <p>

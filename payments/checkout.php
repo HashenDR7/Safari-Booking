@@ -1,253 +1,133 @@
 <?php
-
 require __DIR__ . '/../config/config.php';
 require __DIR__ . '/../includes/functions.php';
 require __DIR__ . '/../config/paypal.php';
 
 require_login();
-
-if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
-    http_response_code(405);
-    exit('Method not allowed.');
-}
-
 $user = current_user($pdo);
-
-$bookingId = filter_input(
-    INPUT_GET,
-    'id',
-    FILTER_VALIDATE_INT
-);
+$bookingId = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
 
 if (!$user || !$bookingId || $bookingId < 1) {
-    AppLogger::log('WARNING', 'Invalid payment checkout request.', [
-        'booking_reference_present' => $bookingId !== null
-    ]);
     http_response_code(400);
     exit('Invalid booking information.');
 }
-
 if (!defined('LKR_PER_USD') || LKR_PER_USD <= 0) {
     exit('PayPal exchange rate is not configured.');
 }
 
 try {
+    $pdo->beginTransaction();
 
-    // =========================================
-    // 1. GET BOOKING INFORMATION
-    // =========================================
-
-    $stmt = $pdo->prepare("
-        SELECT
-            b.id,
-            b.booking_reference,
-            b.status,
-            b.user_id,
-            p.id AS payment_id,
-            p.amount,
-            p.currency,
-            p.payment_status,
-            p.expires_at,
-            p.paypal_order_id,
-            p.paypal_amount,
-            p.paypal_currency
-        FROM bookings b
-        INNER JOIN payments p
-            ON p.booking_id = b.id
-        WHERE b.id = ?
-          AND b.user_id = ?
-        LIMIT 1
-    ");
-
-    $stmt->execute([
-        $bookingId,
-        $user['id']
-    ]);
-
+    $stmt = $pdo->prepare("SELECT b.id, b.booking_reference, b.user_id, b.slot_id, b.people, b.status, tt.name AS tour_name, tt.slug AS tour_slug FROM bookings b INNER JOIN tour_slots s ON s.id = b.slot_id JOIN tour_types tt ON tt.id = s.tour_type_id WHERE b.id = ? AND b.user_id = ? FOR UPDATE");
+    $stmt->execute([$bookingId, $user['id']]);
     $booking = $stmt->fetch(PDO::FETCH_ASSOC);
+    if (!$booking) throw new RuntimeException('Booking not found or access denied.');
 
-    if (!$booking) {
-        throw new RuntimeException(
-            'Booking or payment record not found.'
-        );
+    $stmt = $pdo->prepare("SELECT * FROM tour_slots WHERE id = ? FOR UPDATE");
+    $stmt->execute([$booking['slot_id']]);
+
+    $stmt = $pdo->prepare("SELECT * FROM payments WHERE booking_id = ? ORDER BY id DESC FOR UPDATE");
+    $stmt->execute([$bookingId]);
+    $payments = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    if ($booking['status'] !== 'pending') throw new RuntimeException('This booking is no longer available for payment.');
+    foreach ($payments as $payment) {
+        if ($payment['payment_status'] === 'completed') throw new RuntimeException('This booking has already been paid successfully.');
+    }
+    if (!$payments) throw new RuntimeException('No payment record exists for this booking.');
+
+    $latest = $payments[0];
+    $expiresAt = $latest['expires_at'];
+    if (empty($expiresAt) || strtotime($expiresAt) <= time()) {
+        $stmt = $pdo->prepare("UPDATE tour_slots SET booked_count = GREATEST(booked_count - ?, 0) WHERE id = ?");
+        $stmt->execute([(int)$booking['people'], (int)$booking['slot_id']]);
+        $stmt = $pdo->prepare("UPDATE bookings SET status = 'cancelled' WHERE id = ? AND status = 'pending'");
+        $stmt->execute([$bookingId]);
+        $stmt = $pdo->prepare("UPDATE payments SET payment_status = 'failed' WHERE booking_id = ? AND payment_status IN ('pending', 'processing')");
+        $stmt->execute([$bookingId]);
+        $pdo->commit();
+        throw new RuntimeException('Your booking reservation has expired. Please create a new booking.');
     }
 
-    // =========================================
-    // 2. VALIDATE BOOKING
-    // =========================================
-
-    if (
-        $booking['status'] !== 'pending' ||
-        $booking['payment_status'] !== 'pending'
-    ) {
-        throw new RuntimeException(
-            'This booking is no longer available for payment.'
-        );
+    $canonical = null;
+    foreach (array_reverse($payments) as $payment) {
+        if ((float)$payment['amount'] > 0) { $canonical = $payment; break; }
     }
+    $paymentCurrency = strtoupper((string)$canonical['currency']);
+    $paymentAmount = (float)$canonical['amount'];
+    if ($paymentAmount <= 0) throw new RuntimeException('Invalid booking amount.');
 
-    if (
-        empty($booking['expires_at']) ||
-        strtotime($booking['expires_at']) <= time()
-    ) {
-        AppLogger::log('WARNING', 'Payment checkout rejected: booking payment session expired.', [
-            'booking_id' => $bookingId
-        ]);
-        throw new RuntimeException(
-            'Your booking payment has expired.'
-        );
+    if ($paymentCurrency === 'LKR') {
+        $lkrAmount = $paymentAmount;
+        $usdAmount = number_format(round($lkrAmount / LKR_PER_USD, 2), 2, '.', '');
+    } elseif ($paymentCurrency === 'USD') {
+        $usdAmount = number_format($paymentAmount, 2, '.', '');
+    } else {
+        throw new RuntimeException('Invalid booking currency.');
     }
+    if (!is_numeric($usdAmount) || (float)$usdAmount <= 0) throw new RuntimeException('Invalid PayPal payment amount.');
 
-    if ($booking['currency'] !== 'LKR') {
-        throw new RuntimeException(
-            'Invalid booking currency.'
-        );
+    $reusePaymentId = null;
+    $createPaymentId = null;
+    if ($latest['payment_status'] === 'pending' && !empty($latest['paypal_order_id'])) {
+        $reusePaymentId = (int)$latest['id'];
+    } elseif ($latest['payment_status'] === 'processing' && empty($latest['paypal_order_id'])) {
+        throw new RuntimeException('A PayPal checkout is already being prepared. Please retry shortly.');
+    } else {
+        if ($latest['payment_status'] === 'pending' && empty($latest['paypal_order_id'])) {
+            $createPaymentId = (int)$latest['id'];
+            $stmt = $pdo->prepare("UPDATE payments SET payment_status = 'processing' WHERE id = ? AND payment_status = 'pending'");
+            $stmt->execute([$createPaymentId]);
+        } else {
+            $attemptId = 'ATT-' . bin2hex(random_bytes(16));
+            $stmt = $pdo->prepare("INSERT INTO payments (booking_id, payment_provider, attempt_id, amount, currency, payment_status, expires_at) VALUES (?, 'paypal', ?, ?, ?, 'processing', ?)");
+            $stmt->execute([$bookingId, $attemptId, $paymentAmount, $paymentCurrency, $expiresAt]);
+            $createPaymentId = (int)$pdo->lastInsertId();
+        }
     }
+    $pdo->commit();
 
-    // =========================================
-    // 3. CONVERT LKR TO USD
-    // =========================================
-
-    $lkrAmount = (float) $booking['amount'];
-
-    if (!is_finite($lkrAmount) || $lkrAmount <= 0) {
-        throw new RuntimeException(
-            'Invalid booking amount.'
-        );
-    }
-
-    $usdAmount = number_format(
-        round($lkrAmount / LKR_PER_USD, 2),
-        2,
-        '.',
-        ''
-    );
-
-    if (!is_numeric($usdAmount) || (float)$usdAmount <= 0) {
-        throw new RuntimeException(
-            'Invalid USD payment amount.'
-        );
-    }
-
-    // =========================================
-    // 4. PREPARE PAYPAL URLS
-    // =========================================
-
-    // =========================================
-    // PREPARE PAYPAL RETURN AND CANCEL URLS
-    // =========================================
-
-//    TODO:need to add an base url a common one using 8080 as kaveesha host it in docker localhost
-//    $baseUrl = 'http://localhost/safari-adventure-complete/safari-adventure';
     $baseUrl = 'http://localhost:8080';
-
     $returnUrl = $baseUrl . '/payments/payment-success.php';
-
     $cancelUrl = $baseUrl . '/payments/payment-cancel.php?id=' . $bookingId;
 
-    // PayPal requires absolute URLs
-    foreach ([$returnUrl, $cancelUrl] as $paymentUrl) {
-
-        if (
-            !filter_var($paymentUrl, FILTER_VALIDATE_URL) ||
-            !in_array(
-                strtolower((string)parse_url($paymentUrl, PHP_URL_SCHEME)),
-                ['http', 'https'],
-                true
-            ) ||
-            empty(parse_url($paymentUrl, PHP_URL_HOST))
-        ) {
-            throw new RuntimeException(
-                'Invalid PayPal return or cancel URL: ' .
-                    $paymentUrl
-            );
-        }
-    }
-
-    // =========================================
-    // 5. REUSE EXISTING PAYPAL ORDER
-    // =========================================
-
-    if (!empty($booking['paypal_order_id'])) {
-
-        $existingOrder = paypal_request(
-            'GET',
-            '/v2/checkout/orders/' .
-                rawurlencode($booking['paypal_order_id'])
-        );
-
-        $existingAmount =
-            $existingOrder['purchase_units'][0]['amount'] ?? [];
-
-        $existingCurrency =
-            $existingAmount['currency_code'] ?? '';
-
-        $existingValue =
-            $existingAmount['value'] ?? '';
-
-        $existingStatus =
-            $existingOrder['status'] ?? '';
-
-        $sameAmount =
-            $existingCurrency === 'USD' &&
-            is_numeric($existingValue) &&
-            number_format(
-                (float)$existingValue,
-                2,
-                '.',
-                ''
-            ) === $usdAmount;
-
-        if (
-            $sameAmount &&
-            in_array(
-                $existingStatus,
-                ['CREATED', 'PAYER_ACTION_REQUIRED'],
-                true
-            )
-        ) {
-
-            foreach ($existingOrder['links'] ?? [] as $link) {
-
-                if (($link['rel'] ?? '') === 'approve') {
-
-                    header('Location: ' . $link['href']);
-                    exit;
+    if ($reusePaymentId) {
+        $canReuse = false;
+        try {
+            $orderId = $latest['paypal_order_id'];
+            $existingOrder = paypal_request('GET', '/v2/checkout/orders/' . rawurlencode($orderId));
+            $amount = $existingOrder['purchase_units'][0]['amount'] ?? [];
+            $sameAmount = ($amount['currency_code'] ?? '') === 'USD'
+                && is_numeric($amount['value'] ?? null)
+                && number_format((float)$amount['value'], 2, '.', '') === $usdAmount;
+            if ($sameAmount && in_array($existingOrder['status'] ?? '', ['CREATED', 'PAYER_ACTION_REQUIRED'], true)) {
+                foreach ($existingOrder['links'] ?? [] as $link) {
+                    if (($link['rel'] ?? '') === 'approve') {
+                        header('Location: ' . $link['href']);
+                        exit;
+                    }
                 }
             }
+        } catch (Throwable $reuseError) {
+            AppLogger::log('WARNING', 'Existing PayPal order could not be reused.', ['booking_id' => $bookingId]);
         }
 
-        // Old order cannot be reused
-        $stmt = $pdo->prepare("
-            UPDATE payments
-            SET paypal_order_id = NULL,
-                paypal_amount = NULL,
-                paypal_currency = NULL
-            WHERE id = ?
-              AND payment_status = 'pending'
-        ");
-
-        $stmt->execute([
-            $booking['payment_id']
-        ]);
+        $pdo->prepare("UPDATE payments SET payment_status = 'cancelled' WHERE id = ?")
+            ->execute([$reusePaymentId]);
+        $attemptId = 'ATT-' . bin2hex(random_bytes(16));
+        $stmt = $pdo->prepare("INSERT INTO payments (booking_id, payment_provider, attempt_id, amount, currency, payment_status, expires_at) VALUES (?, 'paypal', ?, ?, ?, 'processing', ?)");
+        $stmt->execute([$bookingId, $attemptId, $paymentAmount, $paymentCurrency, $expiresAt]);
+        $createPaymentId = (int)$pdo->lastInsertId();
     }
 
-    // =========================================
-    // 6. CREATE PAYPAL ORDER
-    // =========================================
-
     $orderData = [
-
         'intent' => 'CAPTURE',
-
-        'purchase_units' => [
-            [
-                'amount' => [
-                    'currency_code' => 'USD',
-                    'value' => $usdAmount
-                ]
-            ]
-        ],
-
+        'purchase_units' => [[
+            'reference_id' => $booking['booking_reference'],
+            'custom_id' => (string)$bookingId,
+            'description' => 'Ocean & River Adventures booking',
+            'amount' => ['currency_code' => 'USD', 'value' => $usdAmount]
+        ]],
         'application_context' => [
             'brand_name' => 'Ocean & River Adventures',
             'user_action' => 'PAY_NOW',
@@ -256,101 +136,32 @@ try {
         ]
     ];
 
-    // Debug information without exposing credentials
-    error_log(
-        'PayPal order request: ' .
-            json_encode([
-                'booking_id' => $bookingId,
-                'amount' => $usdAmount,
-                'currency' => 'USD',
-                'return_url' => $returnUrl,
-                'cancel_url' => $cancelUrl
-            ])
-    );
-
-    $order = paypal_request(
-        'POST',
-        '/v2/checkout/orders',
-        $orderData
-    );
-
-    // =========================================
-    // 7. CHECK PAYPAL RESPONSE
-    // =========================================
-
-    if (empty($order['id'])) {
-        throw new RuntimeException(
-            'PayPal did not return an order ID.'
-        );
-    }
+    $order = paypal_request('POST', '/v2/checkout/orders', $orderData);
+    if (empty($order['id'])) throw new RuntimeException('PayPal did not return an order ID.');
 
     $approvalUrl = null;
-
     foreach ($order['links'] ?? [] as $link) {
-
-        if (($link['rel'] ?? '') === 'approve') {
-            $approvalUrl = $link['href'];
-            break;
-        }
+        if (($link['rel'] ?? '') === 'approve') { $approvalUrl = $link['href']; break; }
     }
+    if (!$approvalUrl) throw new RuntimeException('PayPal approval URL was not returned.');
 
-    if (!$approvalUrl) {
-        throw new RuntimeException(
-            'PayPal approval URL was not returned.'
-        );
-    }
+    $stmt = $pdo->prepare("UPDATE payments SET paypal_order_id = ?, paypal_amount = ?, paypal_currency = 'USD', payment_status = 'pending', updated_at = NOW() WHERE id = ? AND payment_status = 'processing'");
+    $stmt->execute([$order['id'], $usdAmount, $createPaymentId]);
 
-    // =========================================
-    // 8. SAVE PAYPAL ORDER
-    // =========================================
-
-    $stmt = $pdo->prepare("
-        UPDATE payments
-        SET paypal_order_id = ?,
-            paypal_amount = ?,
-            paypal_currency = 'USD'
-        WHERE id = ?
-          AND payment_status = 'pending'
-    ");
-
-    $stmt->execute([
-        $order['id'],
-        $usdAmount,
-        $booking['payment_id']
-    ]);
-
-    if ($stmt->rowCount() !== 1) {
-        throw new RuntimeException(
-            'Could not save PayPal order information.'
-        );
-    }
-
-    // =========================================
-    // 9. REDIRECT TO PAYPAL
-    // =========================================
-
-    AppLogger::log('INFO', 'PayPal checkout initiated.', [
+    AppLogger::log('INFO', 'PayPal checkout initiated for a booking payment attempt.', [
         'booking_id' => $bookingId,
-        'payment_id' => $booking['payment_id']
+        'payment_id' => $createPaymentId
     ]);
-
     header('Location: ' . $approvalUrl);
     exit;
-} catch (Throwable $e) {
 
-    AppLogger::log('ERROR', 'PayPal checkout request failed.', [
+} catch (Throwable $e) {
+    if ($pdo->inTransaction()) $pdo->rollBack();
+    AppLogger::log('WARNING', 'PayPal checkout could not be started.', [
         'exception' => get_class($e),
         'reason' => $e->getMessage(),
         'booking_id' => $bookingId
     ]);
-
-    error_log(
-        'PayPal checkout error: ' .
-            $e->getMessage()
-    );
-
-    http_response_code(500);
-
-    exit('PayPal checkout error: ' .
-        e($e->getMessage()));
+    http_response_code(400);
+    exit(e($e->getMessage()));
 }

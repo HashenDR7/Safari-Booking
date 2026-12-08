@@ -31,6 +31,9 @@ $bookingUrl = $isLoggedIn
     ? url('booking/book.php')
     : url('account/login.php');
 
+$activeTours = $pdo->query("SELECT id, name, slug, description, price_per_person, currency, image FROM tour_types WHERE is_active = 1 AND price_per_person > 0 ORDER BY name ASC")
+    ->fetchAll();
+
 // Load header
 require __DIR__ . '/includes/header.php';
 ?>
@@ -61,9 +64,9 @@ require __DIR__ . '/includes/header.php';
     </div>
 
     <div class="hero-bottom">
-        <span>WHALE WATCHING</span>
-        <span>FISHING</span>
-        <span>RIVER SAFARI</span>
+        <?php foreach ($activeTours as $activeTour): ?>
+            <span><?= e(strtoupper($activeTour['name'])) ?></span>
+        <?php endforeach; ?>
     </div>
 </header>
 
@@ -149,17 +152,14 @@ require __DIR__ . '/includes/header.php';
 
                         <option value="">Select a tour</option>
 
-                        <option value="whale_watching">
-                            Whale Watching
-                        </option>
-
-                        <option value="fishing">
-                            Fishing Trips
-                        </option>
-
-                        <option value="river_safari">
-                            River Safari
-                        </option>
+                        <?php foreach ($activeTours as $activeTour): ?>
+                            <option value="<?= e($activeTour['slug']) ?>" data-price="<?= e(number_format((float)$activeTour['price_per_person'], 2, '.', '')) ?>" data-currency="<?= e($activeTour['currency']) ?>">
+                                <?= e($activeTour['name']) ?> — <?= e($activeTour['currency']) ?> <?= e(number_format((float)$activeTour['price_per_person'], 2)) ?> per person
+                            </option>
+                        <?php endforeach; ?>
+                        <?php if (!$activeTours): ?>
+                            <option value="" disabled>No active tours available</option>
+                        <?php endif; ?>
 
                     </select>
 
@@ -215,6 +215,7 @@ require __DIR__ . '/includes/header.php';
                     >
                         Select a tour and date to check availability.
                     </div>
+                    <div id="tourTotal" class="small text-secondary mt-2"></div>
 
                     <button
                         class="btn btn-accent btn-lg w-100 mt-2"
@@ -270,108 +271,24 @@ require __DIR__ . '/includes/header.php';
 
 
         <div class="row g-4">
-
-            <div class="col-lg-4">
-
-                <article class="tour-card">
-
-                    <img
-                        src="https://images.unsplash.com/photo-1568430462989-44163eb1752f?auto=format&fit=crop&w=1000&q=85"
-                        alt="Whale swimming in the ocean"
-                    >
-
-                    <div class="tour-card-body">
-
-                        <span class="tour-number">01 / OCEAN</span>
-
-                        <h3>Whale Watching</h3>
-
-                        <p>
-                            Head out onto the ocean for an unforgettable
-                            wildlife experience.
-                        </p>
-
-                        <a
-                            href="<?= e($bookingUrl) ?>"
-                            class="text-link"
-                        >
-                            Book whale watching →
-                        </a>
-
-                    </div>
-
-                </article>
-
-            </div>
-
-
-            <div class="col-lg-4">
-
-                <article class="tour-card">
-
-                    <img
-                        src="https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=1000&q=85"
-                        alt="Fishing boat on blue sea"
-                    >
-
-                    <div class="tour-card-body">
-
-                        <span class="tour-number">02 / SEA</span>
-
-                        <h3>Fishing Trips</h3>
-
-                        <p>
-                            Enjoy time on the water and experience fishing
-                            in the beautiful sea.
-                        </p>
-
-                        <a
-                            href="<?= e($bookingUrl) ?>"
-                            class="text-link"
-                        >
-                            Book a fishing trip →
-                        </a>
-
-                    </div>
-
-                </article>
-
-            </div>
-
-
-            <div class="col-lg-4">
-
-                <article class="tour-card">
-
-                    <img
-                        src="https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=1000&q=85"
-                        alt="Lush tropical river landscape"
-                    >
-
-                    <div class="tour-card-body">
-
-                        <span class="tour-number">03 / RIVER</span>
-
-                        <h3>River Safari</h3>
-
-                        <p>
-                            Discover mangroves, nature and peaceful
-                            river scenery by boat.
-                        </p>
-
-                        <a
-                            href="<?= e($bookingUrl) ?>"
-                            class="text-link"
-                        >
-                            Book a river safari →
-                        </a>
-
-                    </div>
-
-                </article>
-
-            </div>
-
+            <?php foreach ($activeTours as $index => $activeTour): ?>
+                <div class="col-lg-4">
+                    <article class="tour-card">
+                        <?php $tourImage = !empty($activeTour['image']) ? url($activeTour['image']) : url('images/dolphin.png'); ?>
+                        <img src="<?= e($tourImage) ?>" alt="<?= e($activeTour['name']) ?>">
+                        <div class="tour-card-body">
+                            <span class="tour-number"><?= str_pad((string)($index + 1), 2, '0', STR_PAD_LEFT) ?> / EXPERIENCE</span>
+                            <h3><?= e($activeTour['name']) ?></h3>
+                            <p><?= e($activeTour['description'] ?: 'Discover this guided safari experience.') ?></p>
+                            <p class="fw-semibold mb-2"><?= e($activeTour['currency']) ?> <?= e(number_format((float)$activeTour['price_per_person'], 2)) ?> per person</p>
+                            <a href="<?= e($bookingUrl) ?>#booking" class="text-link" data-tour="<?= e($activeTour['slug']) ?>">Book <?= e($activeTour['name']) ?> →</a>
+                        </div>
+                    </article>
+                </div>
+            <?php endforeach; ?>
+            <?php if (!$activeTours): ?>
+                <div class="col-12"><div class="alert alert-info">No tours are currently available for booking.</div></div>
+            <?php endif; ?>
         </div>
 
     </div>

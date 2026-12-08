@@ -5,9 +5,22 @@ document.addEventListener('DOMContentLoaded', function () {
     const date = document.getElementById('date');
     const people = document.getElementById('people');
     const availability = document.getElementById('availability');
+    const tourTotal = document.getElementById('tourTotal');
 
     if (!tour || !date || !availability) {
         return;
+    }
+
+    function updateTourTotal() {
+        if (!tourTotal || !tour || !people) return;
+        const selected = tour.options[tour.selectedIndex];
+        if (!selected || !selected.dataset.price) {
+            tourTotal.textContent = '';
+            return;
+        }
+        const peopleCount = Math.max(1, Number(people.value) || 1);
+        const total = (Number(selected.dataset.price) * peopleCount);
+        tourTotal.textContent = 'Estimated total: ' + selected.dataset.currency + ' ' + total.toFixed(2);
     }
 
     async function checkAvailability() {
@@ -58,7 +71,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
-    tour.addEventListener('change', checkAvailability);
+    tour.addEventListener('change', function () { updateTourTotal(); checkAvailability(); });
     date.addEventListener('change', checkAvailability);
 
     if (people) {
@@ -68,6 +81,7 @@ document.addEventListener('DOMContentLoaded', function () {
             if (Number(people.value) > max) {
                 people.value = max;
             }
+            updateTourTotal();
         });
     }
 
@@ -78,10 +92,13 @@ document.addEventListener('DOMContentLoaded', function () {
 
             tour.value = this.dataset.tour;
 
+            updateTourTotal();
             checkAvailability();
 
         });
 
     });
+
+    updateTourTotal();
 
 });
