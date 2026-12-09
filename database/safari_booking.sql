@@ -53,6 +53,7 @@ CREATE TABLE IF NOT EXISTS `tour_types` (
     `description` TEXT COLLATE utf8mb4_unicode_ci DEFAULT NULL,
     `price_per_person` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
     `currency` CHAR(3) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'LKR',
+    `default_capacity` INT NOT NULL DEFAULT 10,
     `image` VARCHAR(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
     `is_active` TINYINT(1) NOT NULL DEFAULT 1,
     `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
@@ -60,17 +61,18 @@ CREATE TABLE IF NOT EXISTS `tour_types` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_tour_types_name` (`name`),
     UNIQUE KEY `uq_tour_types_slug` (`slug`),
-    KEY `idx_tour_types_active` (`is_active`)
+    KEY `idx_tour_types_active` (`is_active`),
+    CONSTRAINT `chk_tour_types_default_capacity` CHECK (`default_capacity` BETWEEN 1 AND 20)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Initial tour types. They remain inactive until you set real prices
 -- and activate them through the admin portal.
 INSERT IGNORE INTO `tour_types`
-    (`id`, `name`, `slug`, `description`, `price_per_person`, `currency`, `image`, `is_active`)
+    (`id`, `name`, `slug`, `description`, `price_per_person`, `currency`, `default_capacity`, `image`, `is_active`)
 VALUES
-    (1, 'Whale Watching', 'whale_watching', 'Whale watching tour', 0.00, 'LKR', NULL, 0),
-    (2, 'Fishing', 'fishing', 'Fishing tour', 0.00, 'LKR', NULL, 0),
-    (3, 'River Safari', 'river_safari', 'River safari tour', 0.00, 'LKR', NULL, 0);
+    (1, 'Whale Watching', 'whale_watching', 'Whale watching tour', 0.00, 'LKR', 20, NULL, 0),
+    (2, 'Fishing', 'fishing', 'Fishing tour', 0.00, 'LKR', 10, NULL, 0),
+    (3, 'River Safari', 'river_safari', 'River safari tour', 0.00, 'LKR', 10, NULL, 0);
 
 -- --------------------------------------------------------
 -- Table: tour_slots

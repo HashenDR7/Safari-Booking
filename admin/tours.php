@@ -41,11 +41,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $description = trim((string)($_POST['description'] ?? ''));
             $price = filter_var($_POST['price_per_person'] ?? null, FILTER_VALIDATE_FLOAT);
             $currency = strtoupper(trim((string)($_POST['currency'] ?? 'LKR')));
+            $defaultCapacity = filter_var($_POST['default_capacity'] ?? null, FILTER_VALIDATE_INT);
             $isActive = isset($_POST['is_active']) ? 1 : 0;
 
             if ($name === '' || strlen($name) > 100) throw new RuntimeException('Enter a valid tour name.');
             if ($price === false || $price < 0) throw new RuntimeException('Enter a valid numeric price.');
             if (!preg_match('/^[A-Z]{3}$/', $currency)) throw new RuntimeException('Enter a valid three-letter currency code.');
+            if ($defaultCapacity === false || $defaultCapacity === null || $defaultCapacity < 1 || $defaultCapacity > 20) {
+                throw new RuntimeException('Default capacity must be between 1 and 20 people.');
+            }
             if ($isActive && (float)$price <= 0) throw new RuntimeException('A tour must have a price greater than zero before it can be activated.');
 
             $slug = tour_slug($name);
@@ -104,8 +108,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             if ($action === 'add') {
-                $stmt = $pdo->prepare('INSERT INTO tour_types (name, slug, description, price_per_person, currency, image, is_active) VALUES (?, ?, ?, ?, ?, ?, ?)');
-                $stmt->execute([$name, $slug, $description, $price, $currency, $image, $isActive]);
+                $stmt = $pdo->prepare('INSERT INTO tour_types (name, slug, description, price_per_person, currency, default_capacity, image, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+                $stmt->execute([$name, $slug, $description, $price, $currency, $defaultCapacity, $image, $isActive]);
                 $newId = (int)$pdo->lastInsertId();
                 AppLogger::log('INFO', 'Admin added a tour type.', ['tour_id' => $newId]);
                 set_flash('success', 'Tour added successfully.');
@@ -113,11 +117,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($id < 1) throw new RuntimeException('Invalid tour.');
 
                 if ($image !== null) {
-                    $stmt = $pdo->prepare('UPDATE tour_types SET name = ?, slug = ?, description = ?, price_per_person = ?, currency = ?, image = ?, is_active = ? WHERE id = ?');
-                    $stmt->execute([$name, $slug, $description, $price, $currency, $image, $isActive, $id]);
+                    $stmt = $pdo->prepare('UPDATE tour_types SET name = ?, slug = ?, description = ?, price_per_person = ?, currency = ?, default_capacity = ?, image = ?, is_active = ? WHERE id = ?');
+                    $stmt->execute([$name, $slug, $description, $price, $currency, $defaultCapacity, $image, $isActive, $id]);
                 } else {
-                    $stmt = $pdo->prepare('UPDATE tour_types SET name = ?, slug = ?, description = ?, price_per_person = ?, currency = ?, is_active = ? WHERE id = ?');
-                    $stmt->execute([$name, $slug, $description, $price, $currency, $isActive, $id]);
+                    $stmt = $pdo->prepare('UPDATE tour_types SET name = ?, slug = ?, description = ?, price_per_person = ?, currency = ?, default_capacity = ?, is_active = ? WHERE id = ?');
+                    $stmt->execute([$name, $slug, $description, $price, $currency, $defaultCapacity, $isActive, $id]);
                 }
 
                 AppLogger::log('INFO', 'Admin updated a tour type.', ['tour_id' => $id]);
@@ -151,7 +155,7 @@ $messages = get_flash();
                 <div><span class="eyebrow dark-eyebrow">MANAGEMENT</span>
                     <h1>Tour types</h1></div>
                 <div class="d-flex gap-2">
-                    <a class="btn btn-outline-dark" href="<?= e(url('admin/dashboard.php')) ?>">← Dashboard</a>
+                    <a class="btn btn-outline-dark" href="<?= e(url('admin/dashboard.php')) ?>">ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â Ãƒâ€šÃ‚Â Dashboard</a>
                     <button class="btn btn-accent" type="button" data-bs-toggle="collapse"
                             data-bs-target="#addTourForm">Add New Tour
                     </button>
@@ -181,7 +185,8 @@ $messages = get_flash();
                                                                                                name="currency"
                                                                                                maxlength="3" value="LKR"
                                                                                                required></div>
-                        <div class="col-md-4"><label class="form-label">Tour image</label><input class="form-control"
+                        <div class="col-md-2"><label class="form-label">Default Capacity</label><input class="form-control" type="number" name="default_capacity" min="1" max="20" value="10" required></div>
+                         <div class="col-md-4"><label class="form-label">Tour image</label><input class="form-control"
                                                                                                  type="file"
                                                                                                  name="image"
                                                                                                  accept="image/jpeg,image/png,image/webp">
@@ -208,6 +213,7 @@ $messages = get_flash();
                             <th>Description</th>
                             <th>Price per person</th>
                             <th>Currency</th>
+                            <th>Default Capacity</th>
                             <th>Status</th>
                             <th>Created date</th>
                             <th>Actions</th>
@@ -223,6 +229,7 @@ $messages = get_flash();
                                 <td><?= e($tour['description'] ?? '') ?></td>
                                 <td><?= number_format((float)$tour['price_per_person'], 2) ?></td>
                                 <td><?= e($tour['currency']) ?></td>
+                                <td><?= (int)($tour['default_capacity'] ?? 10) ?> people</td>
                                 <td>
                                     <span class="badge rounded-pill text-bg-<?= $tour['is_active'] ? 'success' : 'secondary' ?>"><?= $tour['is_active'] ? 'Active' : 'Inactive' ?></span>
                                 </td>
@@ -249,6 +256,7 @@ $messages = get_flash();
                                             <label class="form-label mt-2">Currency</label><input
                                                     class="form-control form-control-sm" name="currency" maxlength="3"
                                                     value="<?= e($tour['currency']) ?>" required>
+                                            <label class="form-label mt-2">Default Capacity</label><input class="form-control form-control-sm" type="number" name="default_capacity" min="1" max="20" value="<?= (int)($tour['default_capacity'] ?? 10) ?>" required>
                                             <label class="form-label mt-2">Replace image</label><input
                                                     class="form-control form-control-sm" type="file" name="image"
                                                     accept="image/jpeg,image/png,image/webp">
@@ -271,7 +279,7 @@ $messages = get_flash();
                         <?php endforeach; ?>
                         <?php if (!$tours): ?>
                             <tr>
-                                <td colspan="8" class="text-center text-secondary py-4">No tour types yet.</td>
+                                <td colspan="9" class="text-center text-secondary py-4">No tour types yet.</td>
                             </tr><?php endif; ?>
                         </tbody>
                     </table>

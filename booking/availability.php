@@ -41,14 +41,17 @@ $stmt->execute([(int)$tourRow['id'], $date]);
 $slot = $stmt->fetch();
 
 if (!$slot) {
-    $available = 20;
-    $isOpen = true;
-} else {
-    $available = (int)$slot['capacity'] -
-                 (int)$slot['booked_count'];
-
-    $isOpen = (bool)$slot['is_open'];
+    echo json_encode([
+        'available' => 0,
+        'is_open' => false,
+        'scheduled' => false,
+        'message' => 'No tour is scheduled for this date.'
+    ]);
+    exit;
 }
+
+$available = (int)$slot['capacity'] - (int)$slot['booked_count'];
+$isOpen = (bool)$slot['is_open'];
 
 if (!$isOpen) {
     AppLogger::log('INFO', 'Booking availability check found a closed tour slot.', [
@@ -59,6 +62,10 @@ if (!$isOpen) {
 }
 
 echo json_encode([
-    'available' => $available,
-    'is_open' => $isOpen
+    'available' => max(0, $available),
+    'is_open' => $isOpen,
+    'scheduled' => true,
+    'message' => $isOpen
+        ? max(0, $available) . ' seats available'
+        : 'Bookings are closed for this date.'
 ]);

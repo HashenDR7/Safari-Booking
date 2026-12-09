@@ -128,15 +128,27 @@ try {
     $expiredBookings = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
     foreach ($expiredBookings as $old) {
-        $stmt = $pdo->prepare("
-            UPDATE tour_slots
-            SET booked_count = GREATEST(booked_count - ?, 0)
-            WHERE id = ?
-        ");
-        $stmt->execute([(int)$old['people'], $slotId]);
+        $stmt = $pdo->prepare("SELECT id, people, status FROM bookings WHERE id = ? FOR UPDATE");
+        $stmt->execute([(int)$old['id']]);
+        $lockedBooking = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$lockedBooking || $lockedBooking['status'] !== 'pending') continue;
 
         $stmt = $pdo->prepare("UPDATE bookings SET status = 'cancelled' WHERE id = ? AND status = 'pending'");
-        $stmt->execute([$old['id']]);
+        $stmt->execute([(int)$old['id']]);
+        if ($stmt->rowCount() !== 1) continue;
+
+        $peopleToRelease = (int)$lockedBooking['people'];
+        if ((int)$slot['booked_count'] < $peopleToRelease) {
+            throw new RuntimeException('Seat counter inconsistency detected for an expired reservation.');
+        }
+
+        $stmt = $pdo->prepare("UPDATE tour_slots SET booked_count = booked_count - ? WHERE id = ? AND booked_count >= ?");
+        $stmt->execute([$peopleToRelease, $slotId, $peopleToRelease]);
+        if ($stmt->rowCount() !== 1) {
+            throw new RuntimeException('Could not release expired reservation seats safely.');
+        }
+
+        $slot['booked_count'] = (int)$slot['booked_count'] - $peopleToRelease;
 
         $stmt = $pdo->prepare("
             UPDATE payments
@@ -144,7 +156,7 @@ try {
             WHERE booking_id = ?
               AND payment_status IN ('pending', 'processing')
         ");
-        $stmt->execute([$old['id']]);
+        $stmt->execute([(int)$old['id']]);
     }
 
     // Refresh locked slot information
@@ -161,27 +173,6 @@ try {
 
     if (!$slot || !(int)$slot['is_open']) {
         throw new RuntimeException('This tour is currently unavailable.');
-    }
-
-    // Prevent duplicate active bookings
-    $stmt = $pdo->prepare("
-        SELECT id
-        FROM bookings
-        WHERE user_id = ?
-          AND slot_id = ?
-          AND status IN ('pending', 'confirmed')
-        LIMIT 1
-    ");
-
-    $stmt->execute([
-        $user['id'],
-        $slotId
-    ]);
-
-    if ($stmt->fetch()) {
-        throw new RuntimeException(
-            'You already have a booking for this activity and date.'
-        );
     }
 
     // Calculate available seats
@@ -243,12 +234,18 @@ try {
         UPDATE tour_slots
         SET booked_count = booked_count + ?
         WHERE id = ?
+          AND is_open = 1
+          AND capacity - booked_count >= ?
     ");
 
     $stmt->execute([
         $people,
-        $slotId
+        $slotId,
+        $people
     ]);
+    if ($stmt->rowCount() !== 1) {
+        throw new RuntimeException('The remaining seats changed before reservation could be completed.');
+    }
 
     // Save payment in Sri Lankan Rupees
     $stmt = $pdo->prepare("

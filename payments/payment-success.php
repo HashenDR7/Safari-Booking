@@ -84,18 +84,9 @@ try {
     }
 
     if ($locked['status'] !== 'pending') throw new RuntimeException('This booking is no longer pending.');
-    if (empty($locked['expires_at']) || strtotime($locked['expires_at']) <= time()) {
-        $stmt = $pdo->prepare("SELECT id FROM tour_slots WHERE id = ? FOR UPDATE");
-        $stmt->execute([$locked['slot_id']]);
-        $stmt = $pdo->prepare("UPDATE tour_slots SET booked_count = GREATEST(booked_count - ?, 0) WHERE id = ?");
-        $stmt->execute([(int)$locked['people'], (int)$locked['slot_id']]);
-        $stmt = $pdo->prepare("UPDATE bookings SET status = 'cancelled' WHERE id = ? AND status = 'pending'");
-        $stmt->execute([$booking['id']]);
-        $stmt = $pdo->prepare("UPDATE payments SET payment_status = 'failed' WHERE booking_id = ? AND payment_status IN ('pending', 'processing')");
-        $stmt->execute([$booking['id']]);
-        $pdo->commit();
-        throw new RuntimeException('The reservation expired before payment could be confirmed.');
-    }
+    // A PayPal capture is authoritative once COMPLETED. Do not cancel or release
+    // seats after capture merely because the reservation expiry has elapsed.
+    // Capture-before-booking reconciliation must be handled by an admin/refund flow.
 
     $stmt = $pdo->prepare("UPDATE payments SET payment_status = 'completed', paypal_capture_id = ?, paid_at = NOW(), updated_at = NOW() WHERE id = ? AND payment_status = 'processing'");
     $stmt->execute([$captureId, $booking['payment_id']]);

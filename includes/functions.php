@@ -138,3 +138,59 @@ function get_flash(): array
     unset($_SESSION['flash']);
     return is_array($messages) ? $messages : [];
 }
+
+/**
+ * Transition a booking to cancelled and release its reserved seats exactly once.
+ * Caller must hold a database transaction.
+ *
+ * @param array<int,string> $allowedStatuses
+ */
+function cancel_booking_reservation(PDO $pdo, int $bookingId, array $allowedStatuses = ['pending']): bool
+{
+    if ($bookingId < 1) {
+        throw new RuntimeException('Invalid booking.');
+    }
+
+    $stmt = $pdo->prepare('SELECT id, slot_id, people, status FROM bookings WHERE id = ? FOR UPDATE');
+    $stmt->execute([$bookingId]);
+    $booking = $stmt->fetch(PDO::FETCH_ASSOC);
+    if (!$booking) {
+        throw new RuntimeException('Booking not found.');
+    }
+
+    if (!in_array((string)$booking['status'], $allowedStatuses, true)) {
+        return false;
+    }
+
+    $placeholders = implode(',', array_fill(0, count($allowedStatuses), '?'));
+    $stmt = $pdo->prepare("UPDATE bookings SET status = 'cancelled' WHERE id = ? AND status IN ($placeholders)");
+    $stmt->execute(array_merge([$bookingId], $allowedStatuses));
+    if ($stmt->rowCount() !== 1) {
+        return false;
+    }
+
+    $slotId = (int)$booking['slot_id'];
+    $people = (int)$booking['people'];
+
+    $stmt = $pdo->prepare('SELECT id, booked_count FROM tour_slots WHERE id = ? FOR UPDATE');
+    $stmt->execute([$slotId]);
+    $slot = $stmt->fetch(PDO::FETCH_ASSOC);
+    if (!$slot) {
+        throw new RuntimeException('Seat counter inconsistency: scheduled slot not found.');
+    }
+
+    if ((int)$slot['booked_count'] < $people) {
+        throw new RuntimeException('Seat counter inconsistency: booked_count is below the people value.');
+    }
+
+    $stmt = $pdo->prepare('UPDATE tour_slots SET booked_count = booked_count - ? WHERE id = ? AND booked_count >= ?');
+    $stmt->execute([$people, $slotId, $people]);
+    if ($stmt->rowCount() !== 1) {
+        throw new RuntimeException('Could not release reserved seats safely.');
+    }
+
+    $stmt = $pdo->prepare("UPDATE payments SET payment_status = 'failed' WHERE booking_id = ? AND payment_status IN ('pending', 'processing')");
+    $stmt->execute([$bookingId]);
+
+    return true;
+}

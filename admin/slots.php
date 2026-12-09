@@ -29,7 +29,7 @@ $isValidDate = static function (string $date): bool {
 |--------------------------------------------------------------------------
 */
 $activeTours = $pdo->query("
-    SELECT id, name, slug
+    SELECT id, name, slug, default_capacity
     FROM tour_types
     WHERE is_active = 1
       AND price_per_person > 0
@@ -445,13 +445,15 @@ require __DIR__ . '/../includes/header.php';
 
                     <select class="form-select"
                             name="tour_id"
+                            id="slotTourSelect"
                             required
                             <?= !$activeTours ? 'disabled' : '' ?>>
 
                         <option value="">Select an activity</option>
 
                         <?php foreach ($activeTours as $activeTour): ?>
-                            <option value="<?= (int) $activeTour['id'] ?>">
+                            <option value="<?= (int) $activeTour['id'] ?>"
+                                    data-default-capacity="<?= (int) $activeTour['default_capacity'] ?>">
                                 <?= e($activeTour['name']) ?>
                             </option>
                         <?php endforeach; ?>
@@ -474,10 +476,11 @@ require __DIR__ . '/../includes/header.php';
 
                     <input class="form-control"
                            type="number"
+                           id="slotCapacity"
                            name="capacity"
                            min="1"
                            max="20"
-                           value="20"
+                           value="10"
                            required>
                 </div>
 
@@ -799,4 +802,26 @@ require __DIR__ . '/../includes/header.php';
     </div>
 </section>
 
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const tourSelect = document.getElementById('slotTourSelect');
+    const capacityInput = document.getElementById('slotCapacity');
+    if (!tourSelect || !capacityInput) return;
+
+    tourSelect.addEventListener('change', function () {
+        const selected = tourSelect.options[tourSelect.selectedIndex];
+        const defaultCapacity = selected ? Number(selected.dataset.defaultCapacity) : 0;
+        if (defaultCapacity >= 1 && defaultCapacity <= 20) {
+            capacityInput.value = String(defaultCapacity);
+        }
+    });
+
+    const initial = tourSelect.options[tourSelect.selectedIndex];
+    if (tourSelect.value && initial && !capacityInput.dataset.userChanged) {
+        const defaultCapacity = Number(initial.dataset.defaultCapacity);
+        if (defaultCapacity >= 1 && defaultCapacity <= 20) capacityInput.value = String(defaultCapacity);
+    }
+    capacityInput.addEventListener('input', function () { capacityInput.dataset.userChanged = '1'; });
+});
+</script>
 <?php require __DIR__ . '/../includes/footer.php'; ?>

@@ -220,6 +220,7 @@ require __DIR__ . '/includes/header.php';
                     <button
                         class="btn btn-accent btn-lg w-100 mt-2"
                         type="submit"
+                        id="bookingSubmit"
                         <?= !$isLoggedIn ? 'disabled' : '' ?>
                     >
                         Continue booking →

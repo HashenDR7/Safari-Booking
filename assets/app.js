@@ -6,6 +6,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const people = document.getElementById('people');
     const availability = document.getElementById('availability');
     const tourTotal = document.getElementById('tourTotal');
+    const bookingSubmit = document.getElementById('bookingSubmit');
 
     if (!tour || !date || !availability) {
         return;
@@ -28,9 +29,11 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!tour.value || !date.value) {
             availability.textContent =
                 'Select a tour and date to check availability.';
+            if (bookingSubmit) bookingSubmit.disabled = true;
             return;
         }
 
+        if (bookingSubmit) bookingSubmit.disabled = true;
         availability.textContent = 'Checking available seats...';
 
         try {
@@ -46,14 +49,19 @@ document.addEventListener('DOMContentLoaded', function () {
 
             const data = await response.json();
 
-            if (data.error) {
-                availability.textContent = data.error;
+            if (data.error || data.scheduled === false) {
+                availability.textContent = data.message || data.error || 'No tour is scheduled for this date.';
+                if (bookingSubmit) bookingSubmit.disabled = true;
                 return;
             }
 
             availability.textContent = data.is_open
                 ? data.available + ' seats available'
                 : 'Bookings are closed for this date.';
+
+            if (bookingSubmit) {
+                bookingSubmit.disabled = !(data.is_open && data.available > 0);
+            }
 
             if (people) {
                 people.max = Math.max(1, data.available);
@@ -67,6 +75,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
             availability.textContent =
                 'Could not check availability. Please try again.';
+            if (bookingSubmit) bookingSubmit.disabled = true;
 
         }
     }
@@ -100,5 +109,6 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     updateTourTotal();
+    if (bookingSubmit) bookingSubmit.disabled = true;
 
 });

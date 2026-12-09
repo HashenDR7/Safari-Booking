@@ -36,7 +36,7 @@ if (!defined('APP_LOGGING_INITIALIZED')) {
     set_exception_handler(function (Throwable $exception) {
         AppLogger::log('ERROR', 'Uncaught exception', [
             'exception' => get_class($exception),
-            'message' => $exception->getMessage(),
+           'message' => $exception->getMessage(),
             'file' => $exception->getFile(),
             'line' => $exception->getLine()
         ]);
@@ -86,12 +86,13 @@ define('BASE_URL', '');
 
 date_default_timezone_set('Asia/Colombo');
 
-// Docker database configuration
-$dbHost = getenv('DB_HOST') ?: 'db';
+// Database configuration
+$dbHost = getenv('DB_HOST') ?: '127.0.0.1';
 $dbPort = getenv('DB_PORT') ?: '3306';
 $dbName = getenv('DB_NAME') ?: 'safari_booking';
-$dbUser = getenv('DB_USER') ?: 'safari_user';
-$dbPass = getenv('DB_PASS');
+$dbUser = getenv('DB_USER') ?: 'root';
+$dbPass = getenv('DB_PASS') ?: 'hashen@123456789';
+
 
 try {
     $dsn = "mysql:host={$dbHost};port={$dbPort};dbname={$dbName};charset=utf8mb4";
@@ -108,6 +109,7 @@ try {
         'exception' => get_class($e),
         'reason' => $e->getMessage()
     ]);
+
     error_log($e->getMessage());
     http_response_code(500);
     exit('Database connection failed. Check MySQL settings.');

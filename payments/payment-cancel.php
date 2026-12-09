@@ -27,17 +27,7 @@ try {
     }
 
     if ($booking['status'] === 'pending' && $expired) {
-        $stmt = $pdo->prepare("SELECT id FROM tour_slots WHERE id = ? FOR UPDATE");
-        $stmt->execute([$booking['slot_id']]);
-
-        $stmt = $pdo->prepare("UPDATE tour_slots SET booked_count = GREATEST(booked_count - ?, 0) WHERE id = ?");
-        $stmt->execute([(int)$booking['people'], (int)$booking['slot_id']]);
-
-        $stmt = $pdo->prepare("UPDATE bookings SET status = 'cancelled' WHERE id = ? AND status = 'pending'");
-        $stmt->execute([$bookingId]);
-
-        $stmt = $pdo->prepare("UPDATE payments SET payment_status = 'failed' WHERE booking_id = ? AND payment_status IN ('pending', 'processing')");
-        $stmt->execute([$bookingId]);
+        cancel_booking_reservation($pdo, $bookingId, ['pending']);
     } elseif ($booking['status'] === 'pending') {
         $stmt = $pdo->prepare("UPDATE payments SET payment_status = 'cancelled' WHERE booking_id = ? AND payment_status IN ('pending', 'processing')");
         $stmt->execute([$bookingId]);
